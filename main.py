@@ -14,10 +14,8 @@ STREAMLIT_URL = os.environ.get(
     "https://potential-winterkill-dashboard.streamlit.app/"
 )
 
-# Robust XPath: matches on ALL descendant text (., not text()) so it still
-# finds the button even if Streamlit wraps the label in a nested <span>/<p>.
-# Also matches on a shorter, stable substring ("get this app back up")
-# so it survives minor copy changes (e.g. added "!" or emoji).
+# Robust XPath: matches on ALL descendant text (., not text()) so it still # finds the button even if Streamlit wraps the label in a nested <span>/<p>.
+# Also matches on a shorter, stable substring so it survives minor copy changes.
 WAKE_BUTTON_XPATH = "//button[contains(., 'get this app back up')]"
 
 
@@ -39,19 +37,18 @@ def main():
         print(f"Opened {STREAMLIT_URL}")
         print(f"Page title: {driver.title}")
 
-        # Give the page a moment to fully render before we start polling,
-        # since Streamlit's sleep/wake screen can take a beat to mount.
+        # Gives the page a moment to fully render before we start polling, since Streamlit's sleep/wake screen can take a beat to mount.
         wait = WebDriverWait(driver, 20)
 
         try:
-            # Look for the wake-up button
+            # Looking for the wake-up button
             button = wait.until(
                 EC.element_to_be_clickable((By.XPATH, WAKE_BUTTON_XPATH))
             )
             print("Wake-up button found. Clicking...")
             button.click()
 
-            # After clicking, check if it disappears
+            # After clicking check if it disappears
             try:
                 wait.until(
                     EC.invisibility_of_element_located((By.XPATH, WAKE_BUTTON_XPATH))
@@ -59,16 +56,14 @@ def main():
                 print("Button clicked and disappeared (app should be waking up)")
             except TimeoutException:
                 print("Button was clicked but did NOT disappear (possible failure)")
-                # Debug aid: dump a snippet of the page source so failures are
-                # diagnosable from the Actions log instead of a silent guess.
+                # Debug aid: dump a snippet of the page source so failures are diagnosable from the Actions log instead of a silent guess.
                 print("--- Page source snippet for debugging ---")
                 print(driver.page_source[:2000])
                 exit(1)
 
         except TimeoutException:
             # No button at all -> app is assumed to be awake.
-            # Print a page source snippet here too, since a mismatched XPath
-            # would ALSO land in this branch and look identical to "already awake".
+            # Print a page source snippet here too, since a mismatched XPath would ALSO land in this branch and look identical to "already awake".
             print("No wake-up button found. Assuming app is already awake.")
             print("--- Page source snippet (for verifying assumption) ---")
             print(driver.page_source[:1000])
