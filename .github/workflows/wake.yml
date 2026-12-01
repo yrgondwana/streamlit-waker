@@ -2,7 +2,7 @@ name: Wake Streamlit App
 
 on:
   schedule:
-    - cron: "0 */4 * * *"   # every 4 hours
+    - cron: "17 */2 * * *"
   workflow_dispatch:        # allow manual trigger
 
 jobs:
