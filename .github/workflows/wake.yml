@@ -2,12 +2,18 @@ name: Wake Streamlit App
 
 on:
   schedule:
-    - cron: "17 */2 * * *"
+    - cron: "17 */6 * * *"   # every 6 hours; each run now stays ~5.5 h
   workflow_dispatch:        # allow manual trigger
+
+# Only one run at a time; a newer run waits instead of stacking up
+concurrency:
+  group: wake-streamlit
+  cancel-in-progress: false
 
 jobs:
   wake:
     runs-on: ubuntu-latest
+    timeout-minutes: 355    
 
     steps:
       - name: Checkout repo
