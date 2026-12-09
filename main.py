@@ -7,6 +7,7 @@ from selenium.webdriver.support import expected_conditions as EC
 from webdriver_manager.chrome import ChromeDriverManager
 from selenium.common.exceptions import TimeoutException
 import os
+import time
 
 # Replaced  with Streamlit app URL.
 STREAMLIT_URL = os.environ.get(
@@ -14,9 +15,50 @@ STREAMLIT_URL = os.environ.get(
     "https://potential-winterkill-dashboard.streamlit.app/"
 )
 
-# Robust XPath: matches on ALL descendant text (., not text()) so it still # finds the button even if Streamlit wraps the label in a nested <span>/<p>.
+# Robust XPath: matches on ALL descendant text (., not text()) so it still
+# finds the button even if Streamlit wraps the label in a nested <span>/<p>.
 # Also matches on a shorter, stable substring so it survives minor copy changes.
 WAKE_BUTTON_XPATH = "//button[contains(., 'get this app back up')]"
+
+# Hold phase: after waking/checking the app, stay on it so Streamlit keeps
+# seeing traffic. Keep HOLD_MINUTES below the workflow's timeout-minutes.
+# Set to 2 for a quick test, then back to 330.
+HOLD_MINUTES = int(os.environ.get("HOLD_MINUTES", "330"))
+REFRESH_EVERY_SECONDS = 600
+
+
+def hold_on_app(driver):
+    """Stay on the app for HOLD_MINUTES, refreshing periodically."""
+    end = time.time() + HOLD_MINUTES * 60
+    failures = 0
+    print(f"Hold phase: staying on the app for {HOLD_MINUTES} minutes.", flush=True)
+
+    while time.time() < end:
+        time.sleep(min(REFRESH_EVERY_SECONDS, max(0, end - time.time())))
+        try:
+            driver.refresh()
+            print(f"Refreshed at {time.strftime('%H:%M:%S')}, "
+                  f"title: {driver.title}", flush=True)
+            failures = 0
+
+            # If the app fell asleep in the meantime, wake it again.
+            try:
+                btn = WebDriverWait(driver, 10).until(
+                    EC.element_to_be_clickable((By.XPATH, WAKE_BUTTON_XPATH))
+                )
+                btn.click()
+                print("App had gone to sleep; clicked wake-up button.", flush=True)
+            except TimeoutException:
+                pass
+
+        except Exception as e:
+            failures += 1
+            print(f"Refresh failed ({failures}/3): {e}", flush=True)
+            if failures >= 3:
+                print("Three refreshes in a row failed; stopping hold phase.")
+                exit(1)
+
+    print("Hold phase finished.", flush=True)
 
 
 def main():
@@ -56,7 +98,7 @@ def main():
                 print("Button clicked and disappeared (app should be waking up)")
             except TimeoutException:
                 print("Button was clicked but did NOT disappear (possible failure)")
-                # Debug aid: dump a snippet of the page source so failures are diagnosable from the Actions log instead of a silent guess.
+                # Debug aid: dumps a snippet of the page source so failures are diagnosable from the Actions log instead of a silent guess.
                 print("--- Page source snippet for debugging ---")
                 print(driver.page_source[:2000])
                 exit(1)
@@ -67,6 +109,9 @@ def main():
             print("No wake-up button found. Assuming app is already awake.")
             print("--- Page source snippet (for verifying assumption) ---")
             print(driver.page_source[:1000])
+
+        # Stay on the app so it keeps seeing traffic.
+        hold_on_app(driver)
 
     except Exception as e:
         print(f"Unexpected error: {e}")
